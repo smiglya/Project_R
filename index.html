@@ -66,7 +66,7 @@
 <div id="clock">T+00:00.0</div>
 
 <div id="gate">
-  <p>Нажмите, чтобы начать — это включит звук.</p>
+  <p>Пробел или кнопка — запуск · Esc — начать заново.<br>Первый запуск включит звук.</p>
   <button id="startBtn">▶ Начать</button>
 </div>
 
@@ -85,20 +85,28 @@ const SOUND_FILES = [
   'sounds/vniz.ogg',      // 6 вниз
 ];
 
-// Положения: rx = наклон (вверх/вниз), ry = поворот (влево/вправо),
-// dur = сколько секунд держать, sound = индекс файла (null = без звука).
-// -ry уводит нос влево, +ry — вправо. -rx поднимает лицо, +rx опускает.
+// Если право/лево перепутаны — поменяй false на true (одно слово).
+// false = озвучка от лица СНИМАЮЩЕГОСЯ. true = как видит зритель напротив.
+const SWAP_LR = false;
+function mapSound(i){
+  if (!SWAP_LR || i == null) return i;
+  const swap = { 0:3, 3:0, 1:4, 4:1 };   // polulevo<->polupravo, levo<->pravo
+  return (i in swap) ? swap[i] : i;
+}
+
+// Порядок: сначала лево, потом право, дальше вверх/вниз.
+// Звуки заданы явно (по требованию): полу-лево->polupravo, лево->pravo, полу-право->polulevo, право->levo.
 const POSITIONS = [
-  { rx:0,          ry:0,          dur:4, sound:null }, // 1  прямо (старт)
-  { rx:0,          ry:-Math.PI/4, dur:4, sound:0 },    // 2  пол-оборота влево
-  { rx:0,          ry:-80*Math.PI/180, dur:4, sound:1 },    // 3  профиль влево (80°)
-  { rx:0,          ry:0,          dur:4, sound:2 },    // 4  прямо
-  { rx:0,          ry: Math.PI/4, dur:4, sound:3 },    // 5  пол-оборота вправо
-  { rx:0,          ry: 80*Math.PI/180, dur:6, sound:4 },    // 6  профиль вправо (80°, 6 c)
-  { rx:0,          ry:0,          dur:4, sound:2 },    // 7  прямо
-  { rx:-Math.PI/6, ry:0,          dur:4, sound:5 },    // 8  вверх
-  { rx: Math.PI/6, ry:0,          dur:4, sound:6 },    // 9  вниз
-  { rx:0,          ry:0,          dur:4, sound:2 },    // 10 прямо
+  { rx:0,          ry:0,               dur:4, sound:null }, // 1  прямо (старт)
+  { rx:0,          ry:-Math.PI/4,      dur:4, sound:3 },    // 2  полу-лево -> polupravo
+  { rx:0,          ry:-80*Math.PI/180, dur:4, sound:4 },    // 3  лево (профиль) -> pravo
+  { rx:0,          ry:0,               dur:4, sound:2 },    // 4  прямо
+  { rx:0,          ry: Math.PI/4,      dur:4, sound:0 },    // 5  полу-право -> polulevo
+  { rx:0,          ry: 80*Math.PI/180, dur:6, sound:1 },    // 6  право (профиль) -> levo (6 c)
+  { rx:0,          ry:0,               dur:4, sound:2 },    // 7  прямо
+  { rx:-Math.PI/6, ry:0,               dur:4, sound:5 },    // 8  вверх
+  { rx: Math.PI/6, ry:0,               dur:4, sound:6 },    // 9  вниз
+  { rx:0,          ry:0,               dur:4, sound:2 },    // 10 прямо
 ];
 
 // границы времени внутри цикла
@@ -217,7 +225,7 @@ function animate(now){
       gate.classList.remove('hidden');
     } else {
       idx = indexAt(elapsed);
-      if (idx !== lastIndex){ playSound(POSITIONS[idx].sound); lastIndex = idx; }
+      if (idx !== lastIndex){ playSound(mapSound(POSITIONS[idx].sound)); lastIndex = idx; }
       clockEl.textContent = fmt(elapsed);
     }
   }
@@ -235,13 +243,21 @@ requestAnimationFrame(animate);
    СТАРТ / РЕСАЙЗ
    ========================================================================= */
 const gate = document.getElementById('gate');
-document.getElementById('startBtn').addEventListener('click', () => {
+function startRun(){
   unlockAudio();
   gate.classList.add('hidden');
   lastIndex = -1;
   startTime = performance.now() / 1000;
   running = true;
+}
+document.getElementById('startBtn').addEventListener('click', startRun);
+
+// Пробел — запуск (если не идёт). Esc — начать заново с первого положения.
+addEventListener('keydown', (e) => {
+  if (e.code === 'Space'){ e.preventDefault(); if (!running) startRun(); }
+  else if (e.code === 'Escape'){ e.preventDefault(); startRun(); }
 });
+
 addEventListener('resize', () => {
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
